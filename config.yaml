@@ -1,0 +1,59 @@
+# Everything the app treats as "policy" lives here, so a module can be re-tuned
+# for a different organisation without touching code.
+# NOTE: indicative rules for a demo. Not legal advice. Verify against the current
+# EU AI Act text and application dates before relying on any tier.
+
+org_name: "Demo Org (synthetic data)"
+modules: [overview, register, intake, tracker, council, ask, data]
+
+purposes:
+  "Recruitment & candidate screening": high
+  "Promotion / performance evaluation": high
+  "Termination / disciplinary decisions": high
+  "Task allocation / scheduling": high
+  "Workforce monitoring": high
+  "Employee Q&A chatbot": limited
+  "Learning recommendations": limited
+  "Drafting (job ads, comms, policies)": minimal
+  "Analytics & reporting (aggregate)": minimal
+
+decision_influence: ["No effect on individuals", "Assists a human", "Recommends / ranks people", "Automated decision"]
+
+controls_required:
+  high: [human_oversight, bias_test, dpia, vendor_docs, logging, staff_consultation]
+  limited: [transparency_notice, dpia]
+  minimal: []
+
+control_labels:
+  human_oversight: "Human oversight in place"
+  bias_test: "Bias test evidence"
+  dpia: "DPIA completed"
+  vendor_docs: "Vendor documentation on file"
+  logging: "Usage logging enabled"
+  staff_consultation: "Employee representatives consulted (where applicable)"
+  transparency_notice: "Employees told they interact with AI"
+
+kpis:
+  - key: actions_on_time
+    name: "Audit actions closed on time"
+    definition: "Closed actions where closed_date <= due_date, divided by all closed actions."
+    target: 0.85
+  - key: overdue_open
+    name: "Open actions past due"
+    definition: "Count of actions not closed whose due date has passed."
+    target: 0
+    lower_is_better: true
+  - key: high_risk_ready
+    name: "High-risk AI uses with all controls"
+    definition: "High-risk register entries where every required control is in place, divided by all high-risk entries."
+    target: 1.0
+  - key: bias_evidence
+    name: "Register entries with bias evidence"
+    definition: "Entries (high and limited tier) with a bias test on file, divided by those entries."
+    target: 0.9
+  - key: policy_currency
+    name: "Policies reviewed within 12 months"
+    definition: "Policies whose last review is within 365 days, divided by all policies."
+    target: 0.9
+
+areas: ["HR Governance & Compliance", "HR Program Delivery", "Org Development", "Strategy & Program Governance", "Employee Relations & HR Risk"]

@@ -1,0 +1,228 @@
+{
+  "name": "AI-in-HR intake and routing (demo)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-use-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "n1",
+      "name": "Intake webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "ai-use-intake"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst b = $input.first().json.body || $input.first().json;\nconst highPurposes = [\"Recruitment & candidate screening\",\"Promotion / performance evaluation\",\"Termination / disciplinary decisions\",\"Task allocation / scheduling\",\"Workforce monitoring\"];\nconst limitedPurposes = [\"Employee Q&A chatbot\",\"Learning recommendations\"];\nlet tier = \"minimal\"; const reasons = [];\nif (b.emotion_inference) { tier = \"prohibited-review\"; reasons.push(\"Infers employee emotions: escalate to Legal\"); }\nelse {\n  if (highPurposes.includes(b.purpose)) { tier = \"high\"; reasons.push(\"Employment-related high-risk purpose\"); }\n  else if (limitedPurposes.includes(b.purpose)) { tier = \"limited\"; reasons.push(\"Employee-facing system\"); }\n  if ([\"Recommends / ranks people\",\"Automated decision\"].includes(b.influence) && tier !== \"high\") { tier = \"high\"; reasons.push(\"Influence on individuals raises tier\"); }\n  if (b.special_category_data && tier === \"minimal\") { tier = \"limited\"; reasons.push(\"Special-category data\"); }\n}\nconst required = {high:[\"human_oversight\",\"bias_test\",\"dpia\",\"vendor_docs\",\"logging\",\"staff_consultation\"], limited:[\"transparency_notice\",\"dpia\"], minimal:[], \"prohibited-review\":[]}[tier];\nconst missing = required.filter(c => !b[c]);\nreturn [{ json: { id: b.id, name: b.name, owner: b.owner, tier, reasons, missing, needs_escalation: tier === \"high\" || tier === \"prohibited-review\" || missing.length > 0 } }];\n"
+      },
+      "id": "n2",
+      "name": "Risk tier (same rules as app)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.needs_escalation }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "n3",
+      "name": "Needs escalation?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "route",
+              "value": "Governance council queue",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "message",
+              "value": "={{ 'Escalate: ' + $json.name + ' (' + $json.tier + '). Missing: ' + ($json.missing.join(', ') || 'none') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "n4",
+      "name": "Route: council queue",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        720,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1",
+              "name": "route",
+              "value": "Register only (no escalation)",
+              "type": "string"
+            },
+            {
+              "id": "b2",
+              "name": "message",
+              "value": "={{ 'Logged: ' + $json.name + ' (' + $json.tier + ')' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "n5",
+      "name": "Route: log only",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "n6",
+      "name": "Respond to app",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Demo workflow\nStreamlit intake form POSTs a new AI use case here. The Code node applies the same tier rules as risk.py, the IF node routes escalations, and the reply goes back to the app.\n\n**To extend (after import):** add a Slack/Email node after 'Route: council queue', and a Google Sheets/Notion node to persist the register. Credentials are not included.",
+        "height": 200,
+        "width": 420
+      },
+      "id": "n7",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -80
+      ]
+    }
+  ],
+  "connections": {
+    "Intake webhook": {
+      "main": [
+        [
+          {
+            "node": "Risk tier (same rules as app)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Risk tier (same rules as app)": {
+      "main": [
+        [
+          {
+            "node": "Needs escalation?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs escalation?": {
+      "main": [
+        [
+          {
+            "node": "Route: council queue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Route: log only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route: council queue": {
+      "main": [
+        [
+          {
+            "node": "Respond to app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route: log only": {
+      "main": [
+        [
+          {
+            "node": "Respond to app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
